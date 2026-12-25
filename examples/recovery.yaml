@@ -1,0 +1,10 @@
+name: recovery-test
+tasks:
+  - id: checkpoint
+    kind: sleep
+    input: {ms: 12000, value: recovered}
+    retries: 3
+    timeout: 35
+  - id: verify
+    kind: merge
+    depends_on: [checkpoint]

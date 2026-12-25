@@ -1,0 +1,24 @@
+name: data-quality
+tasks:
+  - id: validate
+    kind: echo
+    input: true
+    retries: 2
+  - id: revenue
+    kind: stats
+    input: [1099, 1299, 290, 1299, 1499]
+    priority: 80
+    depends_on: [validate]
+    when: {task: validate, equals: true}
+  - id: units
+    kind: sum
+    input: [1, 4, 3, 5, 5]
+    depends_on: [validate]
+  - id: alert
+    kind: echo
+    input: Invalid batch
+    depends_on: [validate]
+    when: {task: validate, equals: false}
+  - id: report
+    kind: merge
+    depends_on: [revenue, units]

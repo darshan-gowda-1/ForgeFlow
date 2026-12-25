@@ -1,0 +1,10 @@
+syntax = "proto3";
+package forgeflow;
+option go_package = "github.com/darshan-gowda-1/forgeflow/rpc";
+// JSON payloads share a schema with the Python HTTP worker protocol.
+message Envelope { bytes json = 1; }
+service Worker {
+  rpc Poll (Envelope) returns (Envelope);
+  rpc Finish (Envelope) returns (Envelope);
+  rpc Heartbeat (Envelope) returns (Envelope);
+}

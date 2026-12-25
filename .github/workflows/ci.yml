@@ -1,0 +1,45 @@
+name: ForgeFlow CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        ports: ["5432:5432"]
+        env:
+          POSTGRES_PASSWORD: ephemeral
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: make test
+      - run: python tests/integration.py ./forgeflow
+        env:
+          DATABASE_URL: postgres://postgres:ephemeral@127.0.0.1:5432/postgres?sslmode=disable
+          REDIS_URL: redis://127.0.0.1:6379/0
+          FF_DISPOSABLE: 'yes'
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          ./forgeflow demo > demo.log 2>&1 &
+          pid=$!
+          trap 'kill $pid' EXIT
+          curl -fsS --retry 20 --retry-connrefused http://127.0.0.1:8080/health
+          python tests/browser.py
+      - run: python deploy/setup.py && docker compose --profile ops config -q && docker compose build api

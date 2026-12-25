@@ -1,0 +1,116 @@
+name: forgeflow
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: forge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python deploy/setup.py first}
+      POSTGRES_DB: forge
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U forge]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-sd", "/data"]
+    volumes: [events:/data]
+    restart: unless-stopped
+  api:
+    image: forgeflow:local
+    build: .
+    restart: unless-stopped
+    environment:
+      FORGE_HTTP: "0.0.0.0:8080"
+      FORGE_GRPC: "0.0.0.0:9091"
+      FORGE_WORKER_KEY: ${FORGE_WORKER_KEY:?Run python deploy/setup.py first}
+      FORGE_KEY: ${FORGE_KEY:?Run python deploy/setup.py first}
+      DATABASE_URL: postgres://forge:${POSTGRES_PASSWORD}@postgres:5432/forge?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      NATS_URL: nats://nats:4222
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      nats: {condition: service_started}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/health]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  worker:
+    image: forgeflow:local
+    restart: unless-stopped
+    command: ["worker"]
+    environment:
+      FORGE_GRPC: api:9091
+      FORGE_KEY: ${FORGE_WORKER_KEY}
+      FORGE_SLOTS: "12"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      api: {condition: service_healthy}
+    stop_grace_period: 60s
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [ops]
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "prom:/prometheus"]
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [api]
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [ops]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run python deploy/setup.py first}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/forgeflow-dashboards:ro
+      - grafana:/var/lib/grafana
+    depends_on: [prometheus]
+  jaeger:
+    image: jaegertracing/all-in-one:1.65.0
+    profiles: [ops]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["127.0.0.1:16686:16686"]
+  loki:
+    image: grafana/loki:3.4.2
+    profiles: [ops]
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    profiles: [ops]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: forgeflow
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?Run python deploy/setup.py first}
+    volumes: ["objects:/data"]
+    ports: ["127.0.0.1:9001:9001"]
+  archive:
+    profiles: [ops]
+    build:
+      context: deploy
+      dockerfile: Archive.Dockerfile
+    restart: unless-stopped
+    environment:
+      MINIO_PASSWORD: ${MINIO_PASSWORD}
+      NATS_URL: nats://nats:4222
+    depends_on: [loki, minio, nats, api]
+volumes:
+  pg: {}
+  events: {}
+  prom: {}
+  grafana: {}
+  objects: {}

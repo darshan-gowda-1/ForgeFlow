@@ -1,0 +1,58 @@
+{
+  "Early baseline": {
+    "database": "PostgreSQL",
+    "os": "Linux",
+    "workers": 4,
+    "slots": 24,
+    "tasks": 10000,
+    "runs": 50,
+    "seconds": 131.883,
+    "tasks_per_second": 75.82,
+    "batch_submit_p95_ms": 2079.21,
+    "extra_attempts": 0,
+    "crash_to_completion_seconds": 8.881,
+    "recovery_attempts": 2
+  },
+  "Batched SQL development build": {
+    "database": "PostgreSQL",
+    "os": "Linux",
+    "workers": 4,
+    "slots": 24,
+    "tasks": 10000,
+    "runs": 50,
+    "seconds": 58.354,
+    "tasks_per_second": 171.37,
+    "batch_submit_p95_ms": 558.02,
+    "extra_attempts": 0,
+    "crash_to_completion_seconds": 8.75,
+    "recovery_attempts": 2
+  },
+  "Release code during concurrent compilation": {
+    "database": "PostgreSQL",
+    "os": "Linux",
+    "workers": 4,
+    "slots": 24,
+    "tasks": 10000,
+    "runs": 50,
+    "seconds": 216.347,
+    "tasks_per_second": 46.22,
+    "batch_submit_p95_ms": 1478.04,
+    "extra_attempts": 216,
+    "crash_to_completion_seconds": 9.289,
+    "recovery_attempts": 2
+  },
+  "Release verification": {
+    "database": "PostgreSQL",
+    "os": "Linux",
+    "workers": 4,
+    "slots": 24,
+    "tasks": 10000,
+    "runs": 50,
+    "seconds": 76.145,
+    "tasks_per_second": 131.33,
+    "batch_submit_p95_ms": 1531.59,
+    "extra_attempts": 0,
+    "crash_to_completion_seconds": 8.768,
+    "recovery_attempts": 2
+  }
+}
